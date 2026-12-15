@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #030712;
+    background-image:
+      radial-gradient(circle at 15% 15%, rgba(34, 211, 238, 0.08), transparent 35%),
+      radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.1), transparent 40%),
+      radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.08), transparent 45%);
+    background-attachment: fixed;
+    overflow-x: hidden;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply relative rounded-2xl border border-white/10 bg-[#070d1f]/65 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.45)];
+  }
+
+  .glass-panel-hover {
+    @apply glass-panel transition-all duration-300 hover:border-cyan-400/35 hover:shadow-[0_12px_40px_rgba(34,211,238,0.12)];
+  }
+
+  .glow-btn {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 font-medium text-white transition-all duration-300;
+    background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
+    box-shadow: 0 0 24px rgba(34, 211, 238, 0.28);
+  }
+
+  .glow-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 32px rgba(34, 211, 238, 0.48);
+  }
+
+  .glow-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .glass-input {
+    @apply w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-500/20;
+  }
+
+  .holographic-border {
+    position: relative;
+  }
+
+  .holographic-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(120deg, rgba(34, 211, 238, 0.45), rgba(59, 130, 246, 0.25), rgba(139, 92, 246, 0.45));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #030712;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.5);
+}
