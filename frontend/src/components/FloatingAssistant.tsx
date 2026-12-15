@@ -96,15 +96,17 @@ export const FloatingAssistant: React.FC = () => {
         type="button"
         aria-label="Open AI Innovation Assistant"
         onClick={() => setOpen((o) => !o)}
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.96 }}
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border border-cyan-400/50 bg-gradient-to-br from-cyan-500/30 via-blue-600/40 to-violet-600/40 shadow-[0_0_30px_rgba(34,211,238,0.45)] backdrop-blur-xl"
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.95 }}
+        className="group fixed bottom-6 right-6 z-50 flex h-16 w-16 items-center justify-center rounded-full border border-cyan-300/60 bg-gradient-to-br from-cyan-500/35 via-blue-600/45 to-violet-600/50 shadow-[0_0_34px_rgba(34,211,238,0.5)] backdrop-blur-xl"
       >
-        <span className="absolute inset-1 animate-ping rounded-full bg-cyan-400/20" />
+        <span className="pointer-events-none absolute -inset-1.5 animate-[spin_8s_linear_infinite] rounded-full border border-dashed border-cyan-400/45" />
+        <span className="pointer-events-none absolute -inset-3 animate-[spin_12s_linear_infinite_reverse] rounded-full border border-violet-400/30" />
+        <span className="pointer-events-none absolute inset-1.5 animate-pulse rounded-full bg-cyan-400/20" />
         {open ? (
           <X className="relative h-6 w-6 text-white" />
         ) : (
-          <Bot className="relative h-6 w-6 text-cyan-200" />
+          <Bot className="relative h-6 w-6 text-cyan-100 drop-shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
         )}
       </motion.button>
 
@@ -167,7 +169,16 @@ export const FloatingAssistant: React.FC = () => {
                         : 'border border-white/10 bg-slate-900/80 text-slate-200'
                     }`}
                   >
-                    {msg.content}
+                    <p>{msg.content}</p>
+                    {msg.role === 'assistant' && (
+                      <button
+                        type="button"
+                        onClick={() => speakText(msg.content)}
+                        className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-cyan-300/80 hover:text-cyan-200"
+                      >
+                        <Volume2 className="h-3 w-3" /> Read aloud
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

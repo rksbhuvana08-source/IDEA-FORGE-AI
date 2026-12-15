@@ -30,10 +30,15 @@ async function resolveUserFromToken(token) {
         });
       }
       if (user.disabled) {
-        throw new Error('Account disabled by administrator');
+        const disabledErr = new Error('Account disabled by administrator');
+        disabledErr.isDisabled = true;
+        throw disabledErr;
       }
       return user;
     } catch (fbErr) {
+      if (fbErr?.isDisabled) {
+        throw fbErr;
+      }
       // Fall through to local JWT verification if token wasn't a Firebase ID token
     }
   }

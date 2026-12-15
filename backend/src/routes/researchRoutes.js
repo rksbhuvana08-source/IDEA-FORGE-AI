@@ -44,7 +44,12 @@ router.get('/search', aiLimiter, optionalAuth, async (req, res) => {
   return res.json(data);
 });
 
-router.post('/analyze-pdf', aiLimiter, optionalAuth, (req, res, next) => {
+router.post('/analyze-pdf', aiLimiter, optionalAuth, async (req, res, next) => {
+  const sysConfig = req.systemConfig || (await dbService.getSystemConfig());
+  if (sysConfig && sysConfig.allowPdfUploads === false) {
+    return res.status(403).json({ error: 'PDF uploads are currently disabled by the administrator.' });
+  }
+  req.maxPdfSizeBytes = Math.max(1, Number(sysConfig?.maxPdfSizeMb || 10)) * 1024 * 1024;
   upload.single('file')(req, res, (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || 'Invalid file upload' });
@@ -55,6 +60,10 @@ router.post('/analyze-pdf', aiLimiter, optionalAuth, (req, res, next) => {
   const start = Date.now();
   if (!req.file) {
     return res.status(400).json({ error: 'Please upload a PDF file.' });
+  }
+  if (req.maxPdfSizeBytes && req.file.size > req.maxPdfSizeBytes) {
+    const maxMb = Math.round(req.maxPdfSizeBytes / (1024 * 1024));
+    return res.status(400).json({ error: `PDF exceeds maximum configured size of ${maxMb}MB.` });
   }
 
   try {

@@ -239,12 +239,12 @@ export const IdeaGeneratorPage: React.FC = () => {
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
                 <div>
                   <span className="text-xs font-mono text-cyan-400">
-                    CONCEPT #{index + 1} • Complexity: {idea.estimatedComplexity}
+                    CONCEPT #{index + 1} • 12. Estimated Complexity: {idea.estimatedComplexity}
                   </span>
                   <h2 className="mt-1 font-display text-xl font-bold text-white">
-                    {idea.projectTitle}
+                    1. {idea.projectTitle}
                   </h2>
-                  <p className="mt-1 text-sm text-cyan-200/90">{idea.tagline}</p>
+                  <p className="mt-1 text-sm text-cyan-200/90">2. {idea.tagline}</p>
                 </div>
 
                 <div className="flex flex-wrap gap-2">

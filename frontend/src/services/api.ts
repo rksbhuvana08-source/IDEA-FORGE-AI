@@ -37,7 +37,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  health: () => request<{ status: string; geminiConnected: boolean; databaseMode: string }>('/health'),
+  health: () =>
+    request<{
+      status: string;
+      geminiConnected: boolean;
+      databaseMode: string;
+      systemConfig?: {
+        maxIdeasPerRequest?: number;
+        allowPdfUploads?: boolean;
+        maxPdfSizeMb?: number;
+        maintenanceMode?: boolean;
+        announcementBanner?: string;
+      } | null;
+    }>('/health'),
 
   // Auth
   register: (payload: {

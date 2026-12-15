@@ -33,7 +33,12 @@ router.post('/ideas', aiLimiter, optionalAuth, async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.errors[0]?.message || 'Invalid idea parameters' });
   }
-  const input = parsed.data;
+  const sysConfig = req.systemConfig || (await dbService.getSystemConfig());
+  const maxAllowed = Math.max(1, Math.min(3, Number(sysConfig?.maxIdeasPerRequest || 3)));
+  const input = {
+    ...parsed.data,
+    count: Math.min(parsed.data.count, maxAllowed),
+  };
 
   const systemInstruction = `You are IDEA FORGE AI's Chief Innovation Architect. Generate realistic, technically sound project concepts for college students and researchers. Do NOT invent fake statistics, fake research papers, or fake patents. Return strictly valid JSON matching:
 {

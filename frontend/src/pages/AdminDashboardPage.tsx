@@ -84,9 +84,12 @@ export const AdminDashboardPage: React.FC = () => {
   const saveSystemConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingConfig(true);
+    setError('');
     try {
       await api.adminUpdateConfig(config);
-      await loadAll();
+      await Promise.all([loadAll(), refreshCapabilities()]);
+    } catch (err: any) {
+      setError(err.message || 'Failed to update system configuration');
     } finally {
       setSavingConfig(false);
     }
@@ -265,6 +268,17 @@ export const AdminDashboardPage: React.FC = () => {
             />
             Maintenance Mode
           </label>
+
+          <div className="text-xs">
+            <label className="mb-1 block text-slate-400">Platform Announcement Banner</label>
+            <input
+              type="text"
+              value={config.announcementBanner ?? ''}
+              onChange={(e) => setConfig({ ...config, announcementBanner: e.target.value })}
+              placeholder="Optional lab announcement for all users..."
+              className="glass-input"
+            />
+          </div>
 
           <button type="submit" disabled={savingConfig} className="glow-btn w-full text-xs">
             {savingConfig ? 'Saving...' : 'Update System Configuration'}

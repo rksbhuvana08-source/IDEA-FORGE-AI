@@ -11,7 +11,7 @@ import {
 import { api, setApiToken } from '../services/api';
 
 export const AuthPage: React.FC = () => {
-  const { login, register, user, logout } = useApp();
+  const { login, register, user, logout, projects, setActiveProject } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const notice = (location.state as any)?.message || '';
@@ -27,26 +27,64 @@ export const AuthPage: React.FC = () => {
 
   if (user) {
     return (
-      <div className="glass-panel mx-auto max-w-md space-y-4 p-6">
-        <h1 className="font-display text-xl font-bold text-white">Innovator Profile</h1>
-        <div className="space-y-1.5 text-sm text-slate-300">
-          <p><strong className="text-cyan-300">Name:</strong> {user.name}</p>
-          <p><strong className="text-cyan-300">Email:</strong> {user.email}</p>
-          <p><strong className="text-cyan-300">Role:</strong> {user.role}</p>
-          <p><strong className="text-cyan-300">Institution:</strong> {user.institution}</p>
-          <p><strong className="text-cyan-300">Department:</strong> {user.department}</p>
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div className="glass-panel space-y-4 p-6">
+          <h1 className="font-display text-xl font-bold text-white">Innovator Profile</h1>
+          <div className="grid gap-2 text-sm text-slate-300 sm:grid-cols-2">
+            <p><strong className="text-cyan-300">Name:</strong> {user.name}</p>
+            <p><strong className="text-cyan-300">Email:</strong> {user.email}</p>
+            <p><strong className="text-cyan-300">Role:</strong> {user.role}</p>
+            <p><strong className="text-cyan-300">Institution:</strong> {user.institution}</p>
+            <p><strong className="text-cyan-300">Department:</strong> {user.department}</p>
+            <p><strong className="text-cyan-300">Saved Projects:</strong> {projects.length}</p>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button type="button" onClick={() => navigate('/workspace')} className="glow-btn text-xs">
+              Go to Workspace
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-xl border border-white/15 px-4 py-2 text-xs text-slate-300 hover:border-rose-400/40"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
-        <div className="flex gap-3 pt-2">
-          <button type="button" onClick={() => navigate('/workspace')} className="glow-btn text-xs">
-            Go to Workspace
-          </button>
-          <button
-            type="button"
-            onClick={logout}
-            className="rounded-xl border border-white/15 px-4 py-2 text-xs text-slate-300 hover:border-rose-400/40"
-          >
-            Sign Out
-          </button>
+
+        <div className="glass-panel space-y-3 p-6">
+          <h2 className="font-display text-base font-semibold text-white">
+            Saved Projects & Project History
+          </h2>
+          {projects.length === 0 ? (
+            <p className="text-xs text-slate-400">
+              No saved projects yet. Generate an idea and save it to start your innovation history.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {projects.slice(0, 6).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveProject(p);
+                    navigate('/workspace');
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-slate-950/60 px-4 py-2.5 text-left text-xs hover:border-cyan-400/40"
+                >
+                  <div>
+                    <p className="font-semibold text-white">{p.title}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {p.folder} • {p.domain} • Updated {new Date(p.updatedAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] text-cyan-200">
+                    {p.status} ({p.progress}%)
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );

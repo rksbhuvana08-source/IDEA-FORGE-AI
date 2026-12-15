@@ -166,6 +166,16 @@ export const ProjectArchitectPage: React.FC = () => {
                   <li key={i}>{m}</li>
                 ))}
               </ul>
+              {activeArchitecture.backendArchitecture?.services?.length ? (
+                <>
+                  <p className="mt-2 font-semibold text-violet-300">Core Services:</p>
+                  <ul className="list-disc pl-4 text-slate-400">
+                    {activeArchitecture.backendArchitecture.services.map((s, i) => (
+                      <li key={i}>{s}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
             </div>
 
             <div className="glass-panel p-5 text-xs">

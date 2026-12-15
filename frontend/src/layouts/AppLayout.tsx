@@ -33,7 +33,7 @@ const NAV_ITEMS = [
 ];
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, logout, activeIdea, activeProject, capabilities } = useApp();
+  const { user, logout, activeIdea, activeProject, capabilities, systemConfig } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [spotlight, setSpotlight] = useState({ x: 50, y: 20 });
   const location = useLocation();
@@ -149,6 +149,20 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         </div>
       </header>
+
+      {(systemConfig?.maintenanceMode || systemConfig?.announcementBanner) && (
+        <div
+          className={`border-b px-4 py-2 text-center text-xs ${
+            systemConfig.maintenanceMode
+              ? 'border-amber-400/30 bg-amber-500/15 text-amber-200'
+              : 'border-cyan-400/20 bg-cyan-500/10 text-cyan-200'
+          }`}
+        >
+          {systemConfig.maintenanceMode
+            ? 'Maintenance Mode Active — Non-admin generation and workspace edits are temporarily paused.'
+            : systemConfig.announcementBanner}
+        </div>
+      )}
 
       {isLanding ? (
         <main>{children}</main>

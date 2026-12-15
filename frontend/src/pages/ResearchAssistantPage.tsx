@@ -8,12 +8,20 @@ import {
   Sparkles,
   FileText,
   AlertCircle,
+  BookmarkPlus,
+  Check,
 } from 'lucide-react';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { api } from '../services/api';
+import { useApp } from '../context/AppContext';
 import { PdfAnalysisResult, ResearchReference } from '../types';
 import { SourceBadge } from '../components/SourceBadge';
 
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
+
 export const ResearchAssistantPage: React.FC = () => {
+  const { user, activeProject, setActiveProject, refreshProjects } = useApp();
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [papers, setPapers] = useState<ResearchReference[]>([]);
@@ -24,7 +32,9 @@ export const ResearchAssistantPage: React.FC = () => {
   const [synthesis, setSynthesis] = useState<any>(null);
 
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfPreview, setPdfPreview] = useState<{ pages: number; snippet: string } | null>(null);
   const [pdfResult, setPdfResult] = useState<PdfAnalysisResult | null>(null);
+  const [savedNotice, setSavedNotice] = useState('');
   const [error, setError] = useState('');
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -63,8 +73,27 @@ export const ResearchAssistantPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     setError('');
+    setSavedNotice('');
+    setPdfPreview(null);
     setPdfLoading(true);
     try {
+      // Client-side PDF.js quick read for instant page count & first-page preview
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+        const firstPage = await pdfDoc.getPage(1);
+        const textContent = await firstPage.getTextContent();
+        const snippet = textContent.items
+          .map((item: any) => item.str || '')
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 260);
+        setPdfPreview({ pages: pdfDoc.numPages, snippet });
+      } catch {
+        // Non-blocking client preview; backend parser will validate cleanly
+      }
+
       const res = await api.analyzePdf(file);
       setPdfResult(res);
     } catch (err: any) {
@@ -73,6 +102,50 @@ export const ResearchAssistantPage: React.FC = () => {
       setPdfLoading(false);
       e.target.value = '';
     }
+  };
+
+  const handleSaveReference = async (refItem: ResearchReference) => {
+    if (!user || !activeProject) {
+      setError('Sign in and select an active project in Innovation Workspace to attach references.');
+      return;
+    }
+    setError('');
+    const existing = activeProject.references || [];
+    const alreadySaved = existing.some(
+      (r) => r.title === refItem.title || (r.url && r.url === refItem.url)
+    );
+    if (alreadySaved) {
+      setSavedNotice(`"${refItem.title.slice(0, 40)}" is already attached to ${activeProject.title}.`);
+      return;
+    }
+    const res = await api.updateProject(activeProject.id, {
+      references: [...existing, refItem],
+    });
+    setActiveProject(res.project);
+    await refreshProjects();
+    setSavedNotice(`Attached reference to "${activeProject.title}".`);
+  };
+
+  const handleAppendPdfToNotes = async () => {
+    if (!pdfResult) return;
+    if (!user || !activeProject) {
+      setError('Sign in and select an active project in Innovation Workspace to save PDF notes.');
+      return;
+    }
+    setError('');
+    const noteBlock = [
+      `--- PDF Summary: ${pdfResult.filename} (${pdfResult.pageCount}p) ---`,
+      pdfResult.summary,
+      `Objectives: ${(pdfResult.researchObjectives || []).join('; ')}`,
+      `Gaps: ${(pdfResult.possibleResearchGaps || []).join('; ')}`,
+    ].join('\n');
+    const nextNotes = activeProject.researchNotes
+      ? `${activeProject.researchNotes}\n\n${noteBlock}`
+      : noteBlock;
+    const res = await api.updateProject(activeProject.id, { researchNotes: nextNotes });
+    setActiveProject(res.project);
+    await refreshProjects();
+    setSavedNotice(`Saved PDF summary into "${activeProject.title}" research notes.`);
   };
 
   return (
@@ -146,6 +219,18 @@ export const ResearchAssistantPage: React.FC = () => {
       </div>
 
       {error && <p className="text-xs text-rose-400">{error}</p>}
+      {savedNotice && <p className="text-xs text-emerald-300">{savedNotice}</p>}
+
+      {pdfPreview && (
+        <div className="glass-panel border-cyan-400/25 p-4 text-xs">
+          <p className="font-semibold text-cyan-300">
+            PDF.js Client Reader: {pdfPreview.pages} page(s) detected
+          </p>
+          {pdfPreview.snippet && (
+            <p className="mt-1 text-slate-400">Page 1 excerpt: {pdfPreview.snippet}...</p>
+          )}
+        </div>
+      )}
 
       {/* PDF Analysis Result */}
       {pdfResult && (
@@ -157,7 +242,19 @@ export const ResearchAssistantPage: React.FC = () => {
               </h2>
               <p className="text-xs text-slate-400">{pdfResult.pageCount} pages parsed</p>
             </div>
-            <SourceBadge sourceMode={pdfResult.sourceMode} warning={pdfResult.warning} />
+            <div className="flex flex-wrap items-center gap-2">
+              {activeProject && (
+                <button
+                  type="button"
+                  onClick={handleAppendPdfToNotes}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                >
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  Save Notes to {activeProject.title.slice(0, 20)}
+                </button>
+              )}
+              <SourceBadge sourceMode={pdfResult.sourceMode} warning={pdfResult.warning} />
+            </div>
           </div>
 
           <p className="text-xs leading-relaxed text-slate-200">{pdfResult.summary}</p>
@@ -276,16 +373,35 @@ export const ResearchAssistantPage: React.FC = () => {
                       <p className="mt-2 line-clamp-3 leading-relaxed text-slate-400">{p.abstract}</p>
                     )}
                   </div>
-                  {p.url && (
-                    <a
-                      href={p.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-flex w-fit items-center gap-1 text-cyan-300 hover:underline"
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    {p.url ? (
+                      <a
+                        href={p.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex w-fit items-center gap-1 text-cyan-300 hover:underline"
+                      >
+                        Open Verified Source <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSaveReference(p)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-slate-900/70 px-2.5 py-1 text-[11px] text-slate-200 hover:border-cyan-400/40"
                     >
-                      Open Verified Source <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                      {activeProject?.references?.some((r) => r.title === p.title) ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" /> Attached
+                        </>
+                      ) : (
+                        <>
+                          <BookmarkPlus className="h-3 w-3 text-cyan-300" /> Attach to Project
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

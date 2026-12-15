@@ -35,6 +35,7 @@ export const WorkspacePage: React.FC = () => {
   const [newMilestone, setNewMilestone] = useState('');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (user && !activeProject && projects.length > 0) {
@@ -85,6 +86,8 @@ export const WorkspacePage: React.FC = () => {
     e.preventDefault();
     if (!newTitle.trim()) return;
     setSaving(true);
+    setError('');
+    setMessage('');
     try {
       const res = await api.createProject({
         title: newTitle.trim(),
@@ -100,6 +103,8 @@ export const WorkspacePage: React.FC = () => {
       setActiveProject(res.project);
       setNewTitle('');
       setMessage('Project created in persistent workspace.');
+    } catch (err: any) {
+      setError(err.message || 'Could not create project.');
     } finally {
       setSaving(false);
     }
@@ -108,21 +113,29 @@ export const WorkspacePage: React.FC = () => {
   const handleUpdate = async (patch: Partial<SavedProject>) => {
     if (!activeProject) return;
     setSaving(true);
+    setError('');
     setMessage('');
     try {
       const res = await api.updateProject(activeProject.id, patch);
       setActiveProject(res.project);
       await refreshProjects();
       setMessage('Workspace saved.');
+    } catch (err: any) {
+      setError(err.message || 'Failed to save workspace changes.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    await api.deleteProject(id);
-    if (activeProject?.id === id) setActiveProject(null);
-    await refreshProjects();
+    setError('');
+    try {
+      await api.deleteProject(id);
+      if (activeProject?.id === id) setActiveProject(null);
+      await refreshProjects();
+    } catch (err: any) {
+      setError(err.message || 'Could not delete project.');
+    }
   };
 
   const toggleMilestone = (msId: string) => {
@@ -270,9 +283,10 @@ export const WorkspacePage: React.FC = () => {
                 </div>
               </div>
 
+              {error && <p className="text-xs text-rose-400">{error}</p>}
               {message && <p className="text-xs text-emerald-300">{message}</p>}
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label className="mb-1 block text-xs text-slate-400">Title</label>
                   <input
@@ -280,6 +294,17 @@ export const WorkspacePage: React.FC = () => {
                     value={activeProject.title}
                     onChange={(e) =>
                       setActiveProject({ ...activeProject, title: e.target.value })
+                    }
+                    className="glass-input"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-slate-400">Domain</label>
+                  <input
+                    type="text"
+                    value={activeProject.domain || ''}
+                    onChange={(e) =>
+                      setActiveProject({ ...activeProject, domain: e.target.value })
                     }
                     className="glass-input"
                   />
@@ -326,6 +351,25 @@ export const WorkspacePage: React.FC = () => {
                   }
                   className="glass-input"
                 />
+              </div>
+
+              {/* Attached Artifacts Status */}
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <span className={`rounded-full border px-2.5 py-0.5 ${activeProject.ideaData ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200' : 'border-white/10 text-slate-500'}`}>
+                  {activeProject.ideaData ? '✓ 14-Point Idea Attached' : 'No Idea Snapshot'}
+                </span>
+                <span className={`rounded-full border px-2.5 py-0.5 ${activeProject.architectureData ? 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200' : 'border-white/10 text-slate-500'}`}>
+                  {activeProject.architectureData ? '✓ Architecture Blueprint' : 'No Blueprint'}
+                </span>
+                <span className={`rounded-full border px-2.5 py-0.5 ${activeProject.prototypeData ? 'border-violet-400/30 bg-violet-500/10 text-violet-200' : 'border-white/10 text-slate-500'}`}>
+                  {activeProject.prototypeData ? '✓ Prototype Kit' : 'No Prototype Kit'}
+                </span>
+                <span className={`rounded-full border px-2.5 py-0.5 ${activeProject.innovationCheckData ? 'border-amber-400/30 bg-amber-500/10 text-amber-200' : 'border-white/10 text-slate-500'}`}>
+                  {activeProject.innovationCheckData ? '✓ Innovation Check' : 'No Innovation Check'}
+                </span>
+                <span className="rounded-full border border-white/15 bg-slate-900/60 px-2.5 py-0.5 text-slate-300">
+                  {activeProject.references?.length || 0} Reference(s)
+                </span>
               </div>
 
               {/* Attach Generated Session Artifacts */}
@@ -417,6 +461,37 @@ export const WorkspacePage: React.FC = () => {
                 />
               </div>
 
+              {activeProject.references && activeProject.references.length > 0 && (
+                <div className="rounded-xl border border-white/10 bg-slate-950/50 p-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
+                    Attached Research References ({activeProject.references.length})
+                  </h3>
+                  <ul className="mt-2 space-y-2 text-xs">
+                    {activeProject.references.map((ref, idx) => (
+                      <li key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-white/5 bg-slate-900/60 px-3 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-200">{ref.title}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {ref.source}{ref.year ? ` • ${ref.year}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleUpdate({
+                              references: activeProject.references.filter((_, i) => i !== idx),
+                            })
+                          }
+                          className="shrink-0 text-[11px] text-slate-400 hover:text-rose-300"
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -424,6 +499,7 @@ export const WorkspacePage: React.FC = () => {
                   onClick={() =>
                     handleUpdate({
                       title: activeProject.title,
+                      domain: activeProject.domain,
                       tagline: activeProject.tagline,
                       folder: activeProject.folder,
                       status: activeProject.status,

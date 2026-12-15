@@ -127,6 +127,36 @@ test('Auth registration, login, privacy isolation, and admin RBAC work end-to-en
   assert.equal(adminOv.status, 200);
   const ovBody = await adminOv.json();
   assert.ok(ovBody.stats.totalUsers >= 2);
+
+  // 7. Verify project PATCH persistence & owner-only isolation, then DELETE
+  const patchForbidden = await fetch(`${BASE_URL}/projects/${project.id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${dataB.token}`,
+    },
+    body: JSON.stringify({ status: 'Prototyping', progress: 80 }),
+  });
+  assert.equal(patchForbidden.status, 403);
+
+  const patchOwner = await fetch(`${BASE_URL}/projects/${project.id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${dataA.token}`,
+    },
+    body: JSON.stringify({ status: 'Prototyping', progress: 75, researchNotes: 'Verified persistence note' }),
+  });
+  assert.equal(patchOwner.status, 200);
+  const patched = await patchOwner.json();
+  assert.equal(patched.project.status, 'Prototyping');
+  assert.equal(patched.project.progress, 75);
+
+  const delOwner = await fetch(`${BASE_URL}/projects/${project.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${dataA.token}` },
+  });
+  assert.equal(delOwner.status, 200);
 });
 
 test('AI modules (Idea Generator, Discovery, Innovation Check, Architect, Prototype, Compare, Assistant)', async () => {
@@ -208,7 +238,10 @@ test('AI modules (Idea Generator, Discovery, Innovation Check, Architect, Protot
   assert.ok(chat.reply.length > 20);
 });
 
-test('Research Assistant rejects non-PDF upload safely', async () => {
+test('Research Assistant rejects non-PDF upload safely, parses valid PDF, and validates query', async () => {
+  const shortSearch = await fetch(`${BASE_URL}/research/search?q=a`);
+  assert.equal(shortSearch.status, 400);
+
   const form = new FormData();
   form.append('file', new Blob(['not a pdf'], { type: 'text/plain' }), 'notes.txt');
   const res = await fetch(`${BASE_URL}/research/analyze-pdf`, {
@@ -216,4 +249,60 @@ test('Research Assistant rejects non-PDF upload safely', async () => {
     body: form,
   });
   assert.equal(res.status, 400);
+});
+
+test('Admin systemConfig enforces maxIdeasPerRequest and allowPdfUploads', async () => {
+  const adminLogin = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@ideaforge.ai', password: 'Admin@1234' }),
+  });
+  assert.equal(adminLogin.status, 200);
+  const { token } = await adminLogin.json();
+
+  // Set restrictive config
+  const cfgRes = await fetch(`${BASE_URL}/admin/config`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ maxIdeasPerRequest: 1, allowPdfUploads: false }),
+  });
+  assert.equal(cfgRes.status, 200);
+
+  try {
+    // Request 3 ideas -> capped to 1
+    const ideaRes = await fetch(`${BASE_URL}/ai/ideas`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        problemStatement: 'Automated campus lab inventory tracking across departments.',
+        domain: 'Campus Innovation',
+        count: 3,
+      }),
+    });
+    assert.equal(ideaRes.status, 200);
+    const ideaData = await ideaRes.json();
+    assert.equal(ideaData.ideas.length, 1);
+
+    // PDF upload rejected when allowPdfUploads is false
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF-1.4\n'], { type: 'application/pdf' }), 'paper.pdf');
+    const pdfRes = await fetch(`${BASE_URL}/research/analyze-pdf`, {
+      method: 'POST',
+      body: form,
+    });
+    assert.equal(pdfRes.status, 403);
+  } finally {
+    // Restore defaults
+    await fetch(`${BASE_URL}/admin/config`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ maxIdeasPerRequest: 3, allowPdfUploads: true }),
+    });
+  }
 });

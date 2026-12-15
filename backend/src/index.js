@@ -9,6 +9,8 @@ import aiRoutes from './routes/aiRoutes.js';
 import researchRoutes from './routes/researchRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import { dbService } from './services/dbService.js';
+import { optionalAuth } from './middleware/auth.js';
 
 const app = express();
 
@@ -22,20 +24,37 @@ app.use(
 app.use(express.json({ limit: '2mb' }));
 app.use('/api', apiLimiter);
 
-app.get('/api/health', (_req, res) => {
+async function enforceMaintenanceMode(req, res, next) {
+  try {
+    const config = await dbService.getSystemConfig();
+    if (config.maintenanceMode && req.user?.role !== 'admin') {
+      return res.status(503).json({
+        error: 'Platform is temporarily in maintenance mode. Please try again shortly.',
+      });
+    }
+    req.systemConfig = config;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+app.get('/api/health', async (_req, res) => {
+  const systemConfig = await dbService.getSystemConfig().catch(() => null);
   res.json({
     status: 'ok',
     service: 'IDEA FORGE AI Backend',
     geminiConnected: capabilities.hasGemini,
     databaseMode: isUsingFirestore() ? 'firebase-firestore' : 'local-persistent-store',
+    systemConfig,
     timestamp: new Date().toISOString(),
   });
 });
 
 app.use('/api/auth', authRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/research', researchRoutes);
-app.use('/api/projects', projectRoutes);
+app.use('/api/ai', optionalAuth, enforceMaintenanceMode, aiRoutes);
+app.use('/api/research', optionalAuth, enforceMaintenanceMode, researchRoutes);
+app.use('/api/projects', optionalAuth, enforceMaintenanceMode, projectRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.use((err, _req, res, _next) => {

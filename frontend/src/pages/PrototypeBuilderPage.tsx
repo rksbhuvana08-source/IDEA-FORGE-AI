@@ -121,7 +121,23 @@ export const PrototypeBuilderPage: React.FC = () => {
           {/* Installation & Milestones */}
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="glass-panel p-5 text-xs">
-              <h3 className="font-display text-sm font-semibold text-white">Installation Instructions</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-sm font-semibold text-white">Installation Instructions</h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopy('install', (activePrototype.installationInstructions || []).join('\n'))
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-xs text-slate-300 hover:border-cyan-400/40"
+                >
+                  {copiedKey === 'install' ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  Copy
+                </button>
+              </div>
               <ol className="mt-3 space-y-2 font-mono text-slate-200">
                 {(activePrototype.installationInstructions || []).map((cmd, i) => (
                   <li key={i} className="rounded-lg border border-white/10 bg-slate-950/70 px-3 py-2">
@@ -150,7 +166,26 @@ export const PrototypeBuilderPage: React.FC = () => {
             <div className="grid gap-4 md:grid-cols-2">
               {(activePrototype.sampleApiContracts || []).map((c, i) => (
                 <div key={i} className="rounded-xl border border-white/10 bg-slate-950/60 p-3.5 text-xs">
-                  <p className="font-mono font-semibold text-violet-300">{c.endpoint}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono font-semibold text-violet-300">{c.endpoint}</p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          `api_${i}`,
+                          `${c.endpoint}\n\nRequest:\n${c.requestExample}\n\nResponse:\n${c.responseExample}`
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/40"
+                    >
+                      {copiedKey === `api_${i}` ? (
+                        <Check className="h-3 w-3 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      Copy
+                    </button>
+                  </div>
                   <p className="mt-2 text-[11px] text-slate-400">Request:</p>
                   <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-2 font-mono text-[11px] text-slate-200">
                     {c.requestExample}

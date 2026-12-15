@@ -9,10 +9,19 @@ import {
   InnovationCheckResult,
 } from '../types';
 
+interface SystemConfig {
+  maxIdeasPerRequest?: number;
+  allowPdfUploads?: boolean;
+  maxPdfSizeMb?: number;
+  maintenanceMode?: boolean;
+  announcementBanner?: string;
+}
+
 interface AppContextValue {
   user: User | null;
   authLoading: boolean;
   capabilities: { geminiConnected: boolean; databaseMode: string } | null;
+  systemConfig: SystemConfig | null;
   refreshCapabilities: () => Promise<void>;
   login: (email: string, password: string) => Promise<User>;
   register: (payload: {
@@ -52,6 +61,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [capabilities, setCapabilities] = useState<{ geminiConnected: boolean; databaseMode: string } | null>(null);
+  const [systemConfig, setSystemConfig] = useState<SystemConfig | null>(null);
 
   const [generatedIdeas, setGeneratedIdeas] = useState<IdeaConcept[]>([]);
   const [activeIdea, setActiveIdea] = useState<IdeaConcept | null>(null);
@@ -70,6 +80,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         geminiConnected: health.geminiConnected,
         databaseMode: health.databaseMode,
       });
+      if (health.systemConfig) setSystemConfig(health.systemConfig);
     } catch {
       // ignore
     }
@@ -98,6 +109,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             geminiConnected: health.geminiConnected,
             databaseMode: health.databaseMode,
           });
+          if (health.systemConfig) setSystemConfig(health.systemConfig);
         }
       } catch {
         // backend may still be booting
@@ -200,6 +212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         user,
         authLoading,
         capabilities,
+        systemConfig,
         refreshCapabilities,
         login,
         register,

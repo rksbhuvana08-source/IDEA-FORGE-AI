@@ -1,3 +1,5 @@
+import { env } from '../config/env.js';
+
 const TIMEOUT_MS = 7000;
 
 async function fetchWithTimeout(url, options = {}) {
@@ -168,17 +170,44 @@ export async function searchAcademicLiterature(query) {
   };
 }
 
+export async function searchSerperWeb(query, limit = 4) {
+  if (!env.serperApiKey) return [];
+  const res = await fetchWithTimeout('https://google.serper.dev/search', {
+    method: 'POST',
+    headers: {
+      'X-API-KEY': env.serperApiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ q: query, num: limit }),
+  });
+  const data = await res.json();
+  const organic = Array.isArray(data?.organic) ? data.organic : [];
+  return organic.slice(0, limit).map((item) => ({
+    title: item.title || 'Web Result',
+    snippet: item.snippet || '',
+    url: item.link || null,
+    source: 'Web Search (Serper)',
+    verified: true,
+  }));
+}
+
 export async function searchExistingSolutions(query) {
-  const [wikiOutcome, academicOutcome] = await Promise.allSettled([
+  const [wikiOutcome, academicOutcome, serperOutcome] = await Promise.allSettled([
     searchWikipedia(query, 4),
     searchAcademicLiterature(query),
+    searchSerperWeb(query, 4),
   ]);
 
-  const concepts = wikiOutcome.status === 'fulfilled' ? wikiOutcome.value : [];
+  const wikiConcepts = wikiOutcome.status === 'fulfilled' ? wikiOutcome.value : [];
+  const webConcepts = serperOutcome.status === 'fulfilled' ? serperOutcome.value : [];
+  const concepts = [...webConcepts, ...wikiConcepts];
   const papers = academicOutcome.status === 'fulfilled' ? academicOutcome.value.results : [];
   const errors = [];
   if (wikiOutcome.status === 'rejected') {
     errors.push(`Wikipedia unavailable: ${wikiOutcome.reason?.message || 'network error'}`);
+  }
+  if (serperOutcome.status === 'rejected') {
+    errors.push(`Web search unavailable: ${serperOutcome.reason?.message || 'network error'}`);
   }
   if (academicOutcome.status === 'fulfilled' && academicOutcome.value.errors.length) {
     errors.push(...academicOutcome.value.errors);
